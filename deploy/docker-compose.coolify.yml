@@ -1,0 +1,11 @@
+services:
+  brightforth-funding-service:
+    build:
+      context: ..
+    env_file:
+      - env/production.env
+    environment:
+      PORT: "9104"
+    expose:
+      - "9104"
+    restart: unless-stopped

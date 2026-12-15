@@ -28,3 +28,6 @@ app:
 services:
   auth-url: ${AUTH_SERVICE_URL:http://localhost:9101}
   wallet-url: ${WALLET_SERVICE_URL:http://localhost:9105}
+
+console:
+  enabled: ${CONSOLE_ENABLED:true}
