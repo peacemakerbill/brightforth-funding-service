@@ -26,7 +26,7 @@ function campaignCard(c, mode) {
     mode === 'admin' && c.status === 'UNDER_REVIEW' ? h('div', {class: 'row'}, btn('Approve', () => act(`${base}/decision`, {approve: true})), btn('Reject', () => act(`${base}/decision`, {approve: false}), 'red')) : null,
     mode === 'admin' && ['LIVE', 'FUNDED', 'REFUNDING'].includes(c.status) ? h('div', {class: 'row'}, btn('Refund sponsors', () => act(`${base}/refund`, {}), 'red')) : null);
 }
-const queue = (title, status) => ({title, admin: true, sub: `Campaigns with status ${status}.`, render: async () => {
+const queue = (title, status) => ({title, admin: true, roles: status === 'UNDER_REVIEW' ? ['COMPLIANCE'] : ['FINANCE'], sub: `Campaigns with status ${status}.`, render: async () => {
   const rows = await api('funding', 'GET', `/api/v1/admin/campaigns?status=${status}`);
   return rows.length ? rows.map(c => campaignCard(c, 'admin')) : empty('Nothing here.');
 }});

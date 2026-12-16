@@ -57,8 +57,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/console", "/console/", "/console/*").permitAll()
                 .requestMatchers("/health", "/error").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin/campaigns").hasAnyRole("COMPLIANCE", "FINANCE", "ADMIN")
+                .requestMatchers("/api/v1/admin/campaigns/*/decision").hasAnyRole("COMPLIANCE", "ADMIN")
+                .requestMatchers("/api/v1/admin/campaigns/*/milestones/*/release", "/api/v1/admin/campaigns/*/refund").hasAnyRole("FINANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().hasAnyRole("USER", "ADMIN"))
+                .anyRequest().hasAnyRole("USER", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN"))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
                 .accessDeniedHandler((req, res, ex) -> res.sendError(403)))
@@ -88,7 +91,7 @@ public class SecurityConfig {
                 try {
                     Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(header.substring(7)).getPayload();
                     String role = c.get("role", String.class);
-                    if ("USER".equals(role) || "ADMIN".equals(role)) set(c.getSubject(), role);
+                    if (role != null && java.util.List.of("USER", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN").contains(role)) set(c.getSubject(), role);
                 } catch (RuntimeException ignored) {
                     SecurityContextHolder.clearContext();
                 }
