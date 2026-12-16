@@ -42,7 +42,7 @@ public class Services {
             http.post().uri(walletUrl + "/internal/ledger/" + action).header("X-Internal-Api-Key", key)
                     .contentType(MediaType.APPLICATION_JSON).body(body).retrieve().toBodilessEntity();
         } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().value() == 422) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Insufficient balance");
+            if (e.getStatusCode().value() == 422) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "Insufficient balance");
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Wallet rejected the request");
         } catch (RestClientException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Wallet did not answer. Retry with the same Idempotency-Key");
