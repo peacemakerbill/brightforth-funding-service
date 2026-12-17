@@ -68,7 +68,7 @@ Copy `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` from the auth service's `.env`. The
 
 ### 4. Point it at your database
 
-In `.env`, set `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` as above, and check the port in `MONGODB_URI`. The example file uses `27027`; for the MongoDB from step 2 it is:
+In `.env`, set `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` as above. `MONGODB_URI` already points at the MongoDB from step 2:
 
 ```
 MONGODB_URI=mongodb://localhost:27017/brightforth_funding?replicaSet=rs0&directConnection=true
@@ -96,7 +96,7 @@ Settings are read from environment variables, or from `.env` in the project root
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `MONGODB_URI` | yes | `mongodb://localhost:27027/brightforth_funding?replicaSet=rs0&directConnection=true` | MongoDB connection string. Must be a replica set |
+| `MONGODB_URI` | yes | `mongodb://localhost:27017/brightforth_funding?replicaSet=rs0&directConnection=true` | MongoDB connection string. Must be a replica set |
 | `JWT_PUBLIC_KEY` | yes |  | RSA public key that verifies tokens. Base64 DER. Same value in all six services |
 | `INTERNAL_API_KEY` | yes |  | Key for service-to-service calls. At least 32 characters. Same value in all six services |
 | `SERVER_PORT` | no | `9104` | HTTP port |
