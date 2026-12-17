@@ -1,280 +1,211 @@
-<a id="top"></a>
-<p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="Brightforth Funding Service"/>
-</p>
+<img src="docs/assets/banner.svg" width="100%" alt="Brightforth Funding Service">
 
-<div align="center">
+# Brightforth Funding Service
 
-![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white) ![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white) ![MongoDB 8](https://img.shields.io/badge/MongoDB-8-47A248?style=for-the-badge&logo=mongodb&logoColor=white) ![Docker ready](https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+[![CI](https://github.com/peacemakerbill/brightforth-funding-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-funding-service/actions/workflows/ci.yml)
 
-![Port 9104](https://img.shields.io/badge/Port-9104-FF5A36?style=flat-square) ![Console built in](https://img.shields.io/badge/Console-built_in-101014?style=flat-square) ![Postman collection](https://img.shields.io/badge/Postman-collection-FF6C37?style=flat-square&logo=postman&logoColor=white) ![Auth JWT](https://img.shields.io/badge/Auth-JWT-2A2A33?style=flat-square&logo=jsonwebtokens&logoColor=white)
+This service runs the lifecycle of a campaign, for a project or for clearing a debt. It decides what state a campaign is in and when money may move, then asks the wallet service to move it. It never changes a balance itself.
 
-[Quick start](#quick-start)  ·  [Console](#console)  ·  [API reference](#api-reference)  ·  [Configuration](#configuration)  ·  [Deployment](#deployment)
+It needs the auth service (to check that the owner is verified) and the wallet service (for contributions, releases and refunds).
 
-</div>
+Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+## Contents
 
-## Project structure
+- [What it does](#what-it-does)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [API](#api)
+- [Project layout](#project-layout)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
 
-The code follows MVC, under `src/main/java/com/brightforth/funding/`:
+## What it does
 
-| Package | What goes in it |
-|---|---|
-| `controllers` | HTTP endpoints. They read the request, call a service or model and return the response |
-| `models` | Data stored in MongoDB |
-| `clients` | Calls to other services and providers |
-| `config` | Spring configuration |
-| `security` | Authentication, tokens and access checks |
+<img src="docs/assets/flow.svg" width="100%" alt="How the Funding Service works">
 
-## <img src="docs/assets/icons/target.svg" width="30" height="30" align="top" alt=""/> At a glance
+- Two campaign types: `PROJECT` and `DEBT`
+- Targets are the sum of the milestones, and cannot be overfunded even by simultaneous contributions
+- Contributions are idempotent on the `Idempotency-Key` header
+- Milestones unlock in order, each after evidence and staff review
+- Debt campaigns release to a creditor account, never to the applicant
+- Full refund while no milestone has been released
 
-The heart of Brightforth. It owns campaigns from first draft to final payout, and decides when money may leave escrow. It never touches balances itself: every movement goes through the wallet service.
+## Getting started
 
-|  |  |
-|---|---|
-| **Port** | `9104` |
-| **Console** | `http://localhost:9104/console` |
-| **Health** | `http://localhost:9104/health` |
-| **Database** | MongoDB, database `brightforth_funding` |
-| **Stack** | Java 21, Spring Boot 4.2, Spring Security, jjwt 0.12.6 |
+To run the whole platform at once, start with the [root repository](https://github.com/peacemakerbill/brightforth). The steps below run this service by itself.
 
+### 1. Install the requirements
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+- JDK 21 (`java -version` should say 21)
+- MongoDB 7 or 8, as a replica set
+- Git
 
-## <img src="docs/assets/icons/bolt.svg" width="30" height="30" align="top" alt=""/> Features
+Maven is not needed. The wrapper (`./mvnw`) downloads it.
 
-| Feature | Details |
-|---|---|
-| **Two campaign types** | `PROJECT` for ideas and `DEBT` for clearing what someone owes |
-| **Verified owners only** | Creating a campaign requires a `VERIFIED` KYC status |
-| **Admin review** | Nothing is public until a reviewer approves it |
-| **Escrow** | Contributions are held against the campaign, not paid to the owner |
-| **Milestones** | Proof is submitted in order and each release is approved separately |
-| **Debts go to creditors** | Released debt money is earmarked for the creditor, never the applicant |
-| **Refunds** | A campaign with nothing released can return every contribution |
+### 2. Start MongoDB
 
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/route.svg" width="30" height="30" align="top" alt=""/> How it works
-
-<img src="docs/assets/flow.svg" width="100%" alt="Where a shilling goes"/>
-
-```mermaid
-stateDiagram-v2
-    [*] --> UNDER_REVIEW: create
-    UNDER_REVIEW --> LIVE: approve
-    UNDER_REVIEW --> REJECTED: reject
-    LIVE --> FUNDED: target reached
-    FUNDED --> COMPLETED: all milestones released
-    LIVE --> REFUNDING: admin refund
-    FUNDED --> REFUNDING: admin refund, nothing released
-    REFUNDING --> REFUNDED
-```
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/layers.svg" width="30" height="30" align="top" alt=""/> Architecture
-
-This service is the highlighted node.
-
-<img src="docs/assets/platform.svg" width="100%" alt="The Brightforth platform with the Funding Service highlighted"/>
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/rocket.svg" width="30" height="30" align="top" alt=""/> Quick start
-
-**You need:** Java 21, MongoDB on your machine running as a replica set on port 27017, and the [brightforth](https://github.com/peacemakerbill/brightforth) repository cloned next to this one. LiveKit for calls runs in Docker from that repository.
+Brightforth needs MongoDB running as a replica set (a single node is fine). If you do not have one, Docker is the quickest way:
 
 ```bash
-# 1. Clone
-git clone git@github.com:peacemakerbill/brightforth-funding-service.git
+docker run -d --name brightforth-mongo -p 27017:27017 -v brightforth-mongo:/data/db mongo:8 --replSet rs0
+sleep 5
+docker exec brightforth-mongo mongosh --quiet --eval 'rs.initiate()'
+```
+
+If you already run `mongod` yourself, add `replication: { replSetName: rs0 }` to `/etc/mongod.conf`, restart it and run `mongosh --eval 'rs.initiate()'` once.
+
+### 3. Create the keys
+
+```bash
+git clone https://github.com/peacemakerbill/brightforth-funding-service.git
 cd brightforth-funding-service
-
-# 2. Make sure MongoDB is running
-sudo systemctl start mongod
-
-# 3. Create your .env and fill it in
 cp .env.example .env
+```
 
-# 4. Run
+Copy `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` from the auth service's `.env`. They must be identical. If you have not created them yet, the commands are in the [auth service setup](https://github.com/peacemakerbill/brightforth-auth-service#3-create-the-keys).
+
+### 4. Point it at your database
+
+In `.env`, set `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` as above, and check the port in `MONGODB_URI`. The example file uses `27027`; for the MongoDB from step 2 it is:
+
+```
+MONGODB_URI=mongodb://localhost:27017/brightforth_funding?replicaSet=rs0&directConnection=true
+```
+
+Start the auth and wallet services first. Both must share this service's `INTERNAL_API_KEY`.
+
+### 5. Run it
+
+```bash
 ./mvnw spring-boot:run
 ```
 
-To start all six services together instead:
+On Windows use `mvnw.cmd spring-boot:run`. Check that it is up:
 
 ```bash
-cd ../brightforth && ./dev.sh start && ./dev.sh status
+curl http://localhost:9104/health
 ```
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+Then open **http://localhost:9104/console** to try the API from the browser.
 
-## <img src="docs/assets/icons/monitor.svg" width="30" height="30" align="top" alt=""/> Console
+## Configuration
 
-Every Brightforth service ships with its own browser console. Start the service and open **http://localhost:9104/console**. It does what the app does for this service, and shows each API request and response as it happens.
+Settings are read from environment variables, or from `.env` in the project root. `.env` is git-ignored.
 
-<img src="docs/assets/console.png" width="100%" alt="The Funding Service console, shown with sample data"/>
-
-<p align="center"><sub>The funding console, shown with sample data.</sub></p>
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/sliders.svg" width="30" height="30" align="top" alt=""/> Configuration
-
-Values are read from the environment or from a `.env` file in the project root. `.env` is git-ignored.
-
-| Variable | Purpose |
-|---|---|
-| `SERVER_PORT` | HTTP port of the service |
-| `MONGODB_URI` | MongoDB connection string. Must point at a replica set |
-| `JWT_PUBLIC_KEY` | RSA public key that verifies tokens (Base64 DER). Identical in all six services |
-| `INTERNAL_API_KEY` | Key for service to service calls, 32+ characters. Identical in all six services |
-| `ALLOWED_ORIGINS` | Browser origins allowed by CORS, comma separated |
-| `AUTH_SERVICE_URL` | Base URL of the auth service |
-| `WALLET_SERVICE_URL` | Base URL of the wallet service |
-| `CONSOLE_ENABLED` | Serves the browser console at `/console`. Defaults to `true`, set `false` in production |
-
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/route.svg" width="30" height="30" align="top" alt=""/> API reference
-
-| Method | Path | What it does | Access |
+| Variable | Required | Default | Description |
 |---|---|---|---|
-| `GET` | `/health` | Health check | Public |
-| `POST` | `/api/v1/campaigns` | Create campaign | Signed in |
-| `GET` | `/api/v1/campaigns?page=0` | Browse campaigns | Signed in |
-| `GET` | `/api/v1/campaigns/mine` | My campaigns | Signed in |
-| `POST` | `/api/v1/campaigns/{campaignId}/contributions` | Sponsor (contribute) | Signed in |
-| `POST` | `/api/v1/campaigns/{campaignId}/milestones/0/evidence` | Submit milestone proof | Signed in |
-| `GET` | `/api/v1/admin/campaigns?status=UNDER_REVIEW` | campaigns by status | Admin |
-| `POST` | `/api/v1/admin/campaigns/{campaignId}/decision` | approve or reject | Admin |
-| `POST` | `/api/v1/admin/campaigns/{campaignId}/milestones/0/release` | release milestone | Admin |
-| `POST` | `/api/v1/admin/campaigns/{campaignId}/refund` | refund campaign | Admin |
+| `MONGODB_URI` | yes | `mongodb://localhost:27027/brightforth_funding?replicaSet=rs0&directConnection=true` | MongoDB connection string. Must be a replica set |
+| `JWT_PUBLIC_KEY` | yes |  | RSA public key that verifies tokens. Base64 DER. Same value in all six services |
+| `INTERNAL_API_KEY` | yes |  | Key for service-to-service calls. At least 32 characters. Same value in all six services |
+| `SERVER_PORT` | no | `9104` | HTTP port |
+| `ALLOWED_ORIGINS` | production | `http://localhost:*,http://127.0.0.1:*` | Origins allowed by CORS, comma separated |
+| `CONSOLE_ENABLED` | no | `true` | Serves the test console at `/console`. **Set to `false` in production** |
+| `AUTH_SERVICE_URL` | yes | `http://localhost:9101` | Base URL of the auth service |
+| `WALLET_SERVICE_URL` | yes | `http://localhost:9105` | Base URL of the wallet service |
 
-Example:
+## API
+
+All `/api/v1` endpoints expect `Authorization: Bearer <access token>` unless they are part of signing in. `/internal` endpoints are for other Brightforth services and must not be exposed to the internet.
+
+The endpoints you will use most:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/campaigns` | Create a campaign |
+| `GET` | `/api/v1/campaigns` | Browse live campaigns |
+| `POST` | `/api/v1/campaigns/{id}/contributions` | Contribute. Requires `Idempotency-Key` |
+| `POST` | `/api/v1/campaigns/{id}/milestones/{index}/evidence` | Submit evidence for a milestone |
+| `POST` | `/api/v1/admin/campaigns/{id}/decision` | Approve or reject (staff) |
+| `POST` | `/api/v1/admin/campaigns/{id}/milestones/{index}/release` | Release a milestone (staff) |
+
+Every route is listed in [docs/api.md](docs/api.md). A Postman collection is in [`postman/`](postman/).
+
+## Project layout
+
+```text
+src/main/java/com/brightforth/funding/
+├── controllers/     HTTP endpoints
+├── services/        business logic
+├── models/          MongoDB documents, with enums in models/enums/
+├── repositories/    database access
+├── dto/             request and response types
+├── clients/         calls to other services
+├── config/          Spring configuration
+├── security/        token checks and access rules
+├── exceptions/      error types and handlers
+├── events/          application events
+└── utils/           stateless helpers
+```
+
+A package appears only when the service has something to put in it.
+
+- A campaign moves through `UNDER_REVIEW`, `LIVE`, `FUNDED` and `COMPLETED`, or ends as `REJECTED` or `REFUNDED`.
+- Staff cannot approve or release their own campaigns.
+
+## Testing
 
 ```bash
-curl -X POST "http://localhost:9104/api/v1/campaigns" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"type": "PROJECT", "title": "Solar dryer", "story": "A dryer for farmers", "country": "KE", "milestones": [{"title": "Materials", "amount": 4000000}, {"title": "Prototype", "amount": 2500000}]}'
+./mvnw verify
 ```
 
-Errors come back as JSON with a readable message:
+This is the same command CI runs on every push and pull request. This service has no automated tests yet, so the build verifies compilation and packaging.
 
-```json
-{ "message": "What went wrong" }
-```
+## Deployment
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/flask.svg" width="30" height="30" align="top" alt=""/> Testing with Postman
-
-1. Import `postman/Brightforth-Funding.postman_collection.json`
-2. Set the `email` and `password` collection variables
-3. Run **Login (run this first)**. The token is stored for every other request
-4. Admin requests need you to log in with an admin account
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/database.svg" width="30" height="30" align="top" alt=""/> Data model
-
-| Collection | Contents |
-|---|---|
-| `campaigns` | Owner, type, story, target, amount raised, status, embedded milestones |
-| `contributions` | Sponsor, amount and state, keyed by sponsor and idempotency key |
-
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/shield.svg" width="30" height="30" align="top" alt=""/> Security
-
-- Contributions require an `Idempotency-Key` header, so a retry cannot charge twice.
-- Room under the target is reserved atomically, so two sponsors cannot overfund a campaign together.
-- An admin cannot approve or release their own campaign.
-- All amounts are integer KES cents.
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/cloud.svg" width="30" height="30" align="top" alt=""/> Deployment
-
-A `Dockerfile` is in the root and platform configs are in [`deploy/`](deploy/README.md) for Render, Fly.io, Railway and Coolify. They are starting points and have not been run against those platforms yet.
+### Docker
 
 ```bash
 docker build -t brightforth-funding-service .
-docker run --rm -p 9104:9104 --env-file .env --network host brightforth-funding-service
+cp deploy/env/production.env.example production.env   # fill this in, do not commit it
+docker run -d --name brightforth-funding-service --restart unless-stopped \
+  --env-file production.env -p 127.0.0.1:9104:9104 brightforth-funding-service
 ```
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+The port is bound to `127.0.0.1` on purpose. Put a reverse proxy with TLS in front of it. The [root repository](https://github.com/peacemakerbill/brightforth#deploying-to-a-server) has a complete walkthrough for running all services on one server.
 
-## <img src="docs/assets/icons/folder.svg" width="30" height="30" align="top" alt=""/> Project structure
+### Hosting platforms
 
-```text
-brightforth-funding-service
-├── src/main/java/com/brightforth/funding
-│   ├── config/          security, JWT filter, errors, console endpoint
-│   └── ...              controllers, documents and domain logic
-├── src/main/resources
-│   └── application.yml
-├── console/             browser console (HTML, CSS, JS)
-├── postman/             Postman collection
-├── deploy/              Render, Fly.io, Railway, Coolify
-├── docs/assets/         images used by this README
-├── Dockerfile
-├── .env.example
-└── pom.xml
-```
+Starting configurations are included. They have not all been exercised against the live platforms, so read them before you rely on them.
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+| Platform | File | Command or step |
+|---|---|---|
+| Render | [`deploy/render.yaml`](deploy/render.yaml) | New Blueprint, with blueprint path `deploy/render.yaml` |
+| Fly.io | [`deploy/fly.toml`](deploy/fly.toml) | `fly deploy -c deploy/fly.toml` |
+| Railway | [`deploy/railway.json`](deploy/railway.json) | Set the config file path to `deploy/railway.json` |
+| Coolify or a VPS | [`deploy/docker-compose.coolify.yml`](deploy/docker-compose.coolify.yml) | Fill in `deploy/env/production.env`, then `docker compose -f deploy/docker-compose.coolify.yml up -d --build` |
 
-## <img src="docs/assets/icons/bug.svg" width="30" height="30" align="top" alt=""/> Troubleshooting
+### Before going live
 
-| Symptom | What to check |
+- [ ] New keys and secrets, none reused from development
+- [ ] `ALLOWED_ORIGINS` set to your real frontend address
+- [ ] `CONSOLE_ENABLED=false`
+- [ ] `/internal/**` blocked at the proxy
+- [ ] MongoDB has authentication enabled and is backed up
+
+## Troubleshooting
+
+| Problem | What to check |
 |---|---|
-| Service exits on startup | `.env` exists and `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` are filled in. Read the last lines of the log |
-| Cannot connect to MongoDB | `systemctl status mongod` shows it running, and `mongosh --eval "rs.status().ok"` prints `1` |
-| 401 on every request | The token expired (15 minutes, clients refresh it), or `JWT_PUBLIC_KEY` differs from the auth service |
-| CORS error in the browser | Your frontend origin is listed in `ALLOWED_ORIGINS` |
-| Port already in use | Find the process with `lsof -i :9104`, or set `SERVER_PORT` |
+| `409` on a contribution | The campaign is not live, the amount is more than it still needs, or the `Idempotency-Key` was already used for a different amount |
+| `401` on every request | The token has expired, or `JWT_PUBLIC_KEY` does not match the key pair the auth service signs with |
+| CORS error in the browser | Add the frontend origin to `ALLOWED_ORIGINS` and restart |
+| Port 9104 already in use | Find the process with `lsof -i :9104`, or set `SERVER_PORT` |
 
+## Other repositories
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/map.svg" width="30" height="30" align="top" alt=""/> Roadmap
-
-Brightforth is an early version. Not built yet in this service:
-
-- [ ] Partial funding rules and deadlines
-- [ ] Field verifiers
-- [ ] Direct B2B creditor payouts
-- [ ] Recurring sponsorship
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/link.svg" width="30" height="30" align="top" alt=""/> The Brightforth family
-
-| Repository | What lives there |
+| Repository | Contents |
 |---|---|
-| [brightforth](https://github.com/peacemakerbill/brightforth) | Docs, Docker Compose and the dev script |
-| [brightforth-auth-service](https://github.com/peacemakerbill/brightforth-auth-service) | Accounts, profiles, KYC |
-| [brightforth-social-service](https://github.com/peacemakerbill/brightforth-social-service) | Feed, follows, reviews |
-| [brightforth-messenger-service](https://github.com/peacemakerbill/brightforth-messenger-service) | Chat, calls, meetings |
-| **brightforth-funding-service** (you are here) | Campaigns, escrow, milestones |
-| [brightforth-wallet-service](https://github.com/peacemakerbill/brightforth-wallet-service) | Ledger, M-Pesa, withdrawals |
-| [brightforth-ai-service](https://github.com/peacemakerbill/brightforth-ai-service) | Coach, translation, scam check |
-| [brightforth-flutter-frontend](https://github.com/peacemakerbill/brightforth-flutter-frontend) | The Flutter app |
+| [brightforth](https://github.com/peacemakerbill/brightforth) | Start here: architecture, local setup, production deployment |
+| [brightforth-auth-service](https://github.com/peacemakerbill/brightforth-auth-service) | Accounts, sign-in, 2FA, passkeys, KYC, roles |
+| [brightforth-social-service](https://github.com/peacemakerbill/brightforth-social-service) | Profiles, feed, follows, reviews, reports |
+| [brightforth-messenger-service](https://github.com/peacemakerbill/brightforth-messenger-service) | Chats, groups, statuses, files, voice and video calls |
+| **brightforth-funding-service** (this repository) | Campaigns, contributions, milestone releases, refunds |
+| [brightforth-wallet-service](https://github.com/peacemakerbill/brightforth-wallet-service) | Double-entry ledger, M-Pesa deposits, withdrawals |
+| [brightforth-ai-service](https://github.com/peacemakerbill/brightforth-ai-service) | Campaign coach, translation, scam screening |
+| [brightforth-flutter-frontend](https://github.com/peacemakerbill/brightforth-flutter-frontend) | The app, for web, Android, iOS and desktop |
 
+---
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-<div align="center">
-
-**Brightforth**: your future doesn't have to look like your past.
-
-Built in Nairobi by [Bill Graham Peacemaker](https://github.com/peacemakerbill)
-
-[Back to top](#top)
-
-</div>
+Built in Nairobi by [Bill Graham Peacemaker](https://github.com/peacemakerbill).
