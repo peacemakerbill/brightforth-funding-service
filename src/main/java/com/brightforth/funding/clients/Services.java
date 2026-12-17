@@ -13,22 +13,32 @@ import org.springframework.web.server.ResponseStatusException;
 public class Services {
     private final AuthClient auth;
     private final WalletClient wallet;
+    private final boolean requireSponsor;
 
     public Services(@Value("${services.auth-url}") String authUrl, @Value("${services.wallet-url}") String walletUrl,
-                    @Value("${internal.api-key}") String key) {
+                    @Value("${internal.api-key}") String key, @Value("${campaigns.require-sponsor:true}") boolean requireSponsor) {
+        this.requireSponsor = requireSponsor;
         this.auth = HttpClients.internal(AuthClient.class, authUrl, key, Duration.ofSeconds(5));
         this.wallet = HttpClients.internal(WalletClient.class, walletUrl, key, Duration.ofSeconds(15));
     }
 
-    public void requireVerified(String userId) {
+    /**
+     * Who may start a campaign: someone with a verified identity and, unless CAMPAIGNS_REQUIRE_SPONSOR is switched off,
+     * an approved sponsor. Asked of the auth service each time, so an approval or a removal counts straight away.
+     */
+    public void requireCreator(String userId) {
         Map<String, Object> u;
         try {
             u = auth.user(userId);
         } catch (RestClientException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not check your verification, try again");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not check your account, try again");
         }
         if (u == null || !"VERIFIED".equals(u.get("kycStatus"))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verify your identity first");
+        }
+        if (requireSponsor && !"SPONSOR".equals(u.get("role")) && !"APPROVED".equals(u.get("sponsorStatus"))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only approved sponsors can start a campaign. Apply to become a sponsor from your account");
         }
     }
 

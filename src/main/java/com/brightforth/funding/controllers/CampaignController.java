@@ -44,7 +44,7 @@ public class CampaignController {
 
     @PostMapping("/api/v1/campaigns")
     public Campaign create(Principal me, @Valid @RequestBody NewCampaign req) {
-        services.requireVerified(me.getName());
+        services.requireCreator(me.getName());
         if ("DEBT".equals(req.type()) && (req.creditor() == null || req.creditor().isBlank())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A debt campaign needs a creditor");
         }
