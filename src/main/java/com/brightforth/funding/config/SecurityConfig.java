@@ -63,6 +63,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin/campaigns").hasAnyRole("COMPLIANCE", "FINANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/campaigns/*/decision").hasAnyRole("COMPLIANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/campaigns/*/milestones/*/release", "/api/v1/admin/campaigns/*/refund").hasAnyRole("FINANCE", "ADMIN")
+                .requestMatchers("/api/v1/admin/contributions/**").hasAnyRole("FINANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().hasAnyRole("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN"))
             .exceptionHandling(e -> e

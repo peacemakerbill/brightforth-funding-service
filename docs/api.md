@@ -15,6 +15,8 @@ Generated from the controllers. Request and response bodies are in the Postman c
 | `POST` | `/api/v1/admin/campaigns/{id}/decision` |
 | `POST` | `/api/v1/admin/campaigns/{id}/milestones/{index}/release` |
 | `POST` | `/api/v1/admin/campaigns/{id}/refund` |
+| `GET` | `/api/v1/admin/contributions/stuck` |
+| `POST` | `/api/v1/admin/contributions/resolve` |
 
 ## ConsoleController
 

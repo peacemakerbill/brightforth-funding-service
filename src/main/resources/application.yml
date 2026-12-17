@@ -29,5 +29,10 @@ services:
   auth-url: ${AUTH_SERVICE_URL:http://localhost:9101}
   wallet-url: ${WALLET_SERVICE_URL:http://localhost:9105}
 
+funding:
+  reconcile:
+    after-seconds: ${RECONCILE_AFTER_SECONDS:300}
+    every-seconds: ${RECONCILE_EVERY_SECONDS:60}
+
 console:
   enabled: ${CONSOLE_ENABLED:true}

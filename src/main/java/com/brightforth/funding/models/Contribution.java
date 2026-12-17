@@ -1,5 +1,7 @@
 package com.brightforth.funding.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -11,7 +13,12 @@ public class Contribution {
     public String sponsorId;
     public long amount;
     /** PENDING, DONE, FAILED, REFUNDED */
-    public String status;
+    @Indexed public String status;
+    public Instant createdAt = Instant.now();
+    /** How many times settling this contribution has failed, why, and when to try next. */
+    @JsonIgnore public int attempts;
+    @JsonIgnore public String lastError;
+    @JsonIgnore public Instant nextCheckAt;
 
     public Contribution() {}
 }

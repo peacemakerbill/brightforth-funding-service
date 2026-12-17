@@ -4,6 +4,7 @@ import com.brightforth.funding.models.Campaign;
 import com.brightforth.funding.models.Contribution;
 import com.brightforth.funding.models.Campaign.Milestone;
 import com.brightforth.funding.clients.Services;
+import com.brightforth.funding.services.Contributions;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -35,9 +36,10 @@ public class CampaignController {
 
     private final MongoTemplate mongo;
     private final Services services;
+    private final Contributions contributions;
 
-    public CampaignController(MongoTemplate mongo, Services services) {
-        this.mongo = mongo; this.services = services;
+    public CampaignController(MongoTemplate mongo, Services services, Contributions contributions) {
+        this.mongo = mongo; this.services = services; this.contributions = contributions;
     }
 
     @PostMapping("/api/v1/campaigns")
@@ -100,19 +102,22 @@ public class CampaignController {
         try {
             services.ledger("contribute", Map.of("key", "contribution:" + cid, "campaignId", id, "userId", k.sponsorId, "amount", k.amount));
         } catch (ResponseStatusException e) {
-            if (e.getStatusCode().value() == 422) {
-                mongo.updateFirst(Query.query(Criteria.where("_id").is(id).and("reservations").is(cid)),
-                        new Update().inc("raised", -k.amount).pull("reservations", cid), Campaign.class);
-                finish(cid, "FAILED");
+            int code = e.getStatusCode().value();
+            if (code == 410) {
+                contributions.abandoned(k);
+                throw e;
             }
-            throw e;
+            if (code != 422) throw e;
+            // Refused now, but an earlier attempt with this key may still be on its way. Close the key before giving up.
+            boolean applied;
+            try {
+                applied = contributions.settle(k);
+            } catch (RuntimeException unknown) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Wallet did not answer. Retry with the same Idempotency-Key");
+            }
+            if (!applied) throw e;
         }
-        finish(cid, "DONE");
-        boolean pending = mongo.exists(Query.query(Criteria.where("campaignId").is(id).and("status").is("PENDING")), Contribution.class);
-        if (!pending) {
-            mongo.updateFirst(Query.query(Criteria.where("_id").is(id).and("status").is("LIVE").and("raised").is(c.target)),
-                    Update.update("status", "FUNDED"), Campaign.class);
-        }
+        contributions.completed(k);
         k.status = "DONE";
         return k;
     }
