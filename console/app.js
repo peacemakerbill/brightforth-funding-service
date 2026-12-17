@@ -7,9 +7,9 @@ function campaignCard(c, mode) {
   const base = `/api/v1/admin/campaigns/${c.id}`;
   return h('div', {class: 'card'},
     h('h3', {}, c.title), h('span', {class: 'pill'}, c.type), ' ', h('span', {class: 'pill'}, c.status), bar,
-    h('div', {class: 'muted'}, `${kes(c.raised)} of ${kes(c.target)}  |  ID ${c.id}`), h('p', {class: 'text'}, c.story),
+    h('div', {class: 'muted'}, `${usd(c.raised)} of ${usd(c.target)}  |  ID ${c.id}`), h('p', {class: 'text'}, c.story),
     (c.milestones || []).map((m, i) => h('div', {class: 'row'},
-      h('span', {}, `${i + 1}. ${m.title}  ${kes(m.amount)}`), h('span', {class: 'pill'}, m.status),
+      h('span', {}, `${i + 1}. ${m.title}  ${usd(m.amount)}`), h('span', {class: 'pill'}, m.status),
       m.evidence ? h('span', {class: 'muted text'}, m.evidence) : null,
       mode === 'mine' && c.status === 'FUNDED' && m.status === 'LOCKED' ? btn('Submit proof', async () => {
         const slot = h('div', {}, form('Proof for: ' + m.title, [{name: 'evidence', label: 'What was done, with links to photos or receipts', type: 'textarea'}], 'Send',
@@ -17,7 +17,7 @@ function campaignCard(c, mode) {
         document.getElementById('main').append(slot); slot.scrollIntoView();
       }, 'alt') : null,
       mode === 'admin' && ['IN_REVIEW', 'RELEASING'].includes(m.status) ? btn('Release', () => act(`${base}/milestones/${i}/release`, {})) : null)),
-    mode === 'browse' && c.status === 'LIVE' && c.ownerId !== store.user.id ? form('Sponsor this campaign', [{name: 'amount', label: 'Amount in KES', type: 'number'}], 'Sponsor', async v => {
+    mode === 'browse' && c.status === 'LIVE' && c.ownerId !== store.user.id ? form('Sponsor this campaign', [{name: 'amount', label: 'Amount in USD', type: 'number'}], 'Sponsor', async v => {
       const amount = cents(v.amount), slot = `${c.id}:${amount}`;
       if (!keys.has(slot)) keys.set(slot, uid());
       await api('funding', 'POST', `/api/v1/campaigns/${c.id}/contributions`, {amount}, {'Idempotency-Key': keys.get(slot)});
@@ -39,7 +39,7 @@ boot('funding', [
   }},
   {title: 'Start a campaign', sub: 'You need a verified identity. An admin reviews it before it goes live.', render: () =>
     form('New campaign', [{name: 'type', label: 'Type', options: ['PROJECT', 'DEBT']}, {name: 'title', label: 'Title'}, {name: 'country', label: 'Country code', value: store.user.country || 'KE'},
-      {name: 'creditor', label: 'Creditor (debt campaigns only)'}, {name: 'milestones', label: 'Milestones in KES, one per line as Title:Amount', type: 'textarea', value: 'Materials:40000\nPrototype:25000'}, {name: 'story', label: 'Your story', type: 'textarea'}], 'Submit for review', async v => {
+      {name: 'creditor', label: 'Creditor (debt campaigns only)'}, {name: 'milestones', label: 'Milestones in USD, one per line as Title:Amount', type: 'textarea', value: 'Materials:40000\nPrototype:25000'}, {name: 'story', label: 'Your story', type: 'textarea'}], 'Submit for review', async v => {
       const milestones = v.milestones.split('\n').filter(l => l.includes(':')).map(l => ({title: l.slice(0, l.lastIndexOf(':')).trim(), amount: cents(l.slice(l.lastIndexOf(':') + 1))}));
       await api('funding', 'POST', '/api/v1/campaigns', {...v, creditor: v.creditor || null, milestones}); toast('Submitted for review'); show(2);
     })},
