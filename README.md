@@ -153,7 +153,17 @@ A package appears only when the service has something to put in it.
 ./mvnw verify
 ```
 
-This is the same command CI runs on every push and pull request. This service has no automated tests yet, so the build verifies compilation and packaging.
+This is the same command CI runs on every push and pull request.
+
+The integration tests start the real service against MongoDB, with a stand-in for the auth service, and are skipped unless you give them a throwaway database. The database must be a replica set:
+
+```bash
+BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test?replicaSet=rs0&directConnection=true" ./mvnw verify
+```
+
+The tests use a database of their own, named after the one you give with `_funding` added. CI starts a MongoDB replica set and sets the variable, so these tests run on every push.
+
+They cover who may start a campaign (verified, approved sponsors only), and that each person sees only their own campaigns.
 
 ## Deployment
 
