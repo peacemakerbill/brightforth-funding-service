@@ -1,7 +1,9 @@
-package com.brightforth.funding.campaign;
+package com.brightforth.funding.controllers;
 
-import com.brightforth.funding.campaign.Campaign.Milestone;
-import com.brightforth.funding.client.Services;
+import com.brightforth.funding.models.Campaign;
+import com.brightforth.funding.models.Contribution;
+import com.brightforth.funding.models.Campaign.Milestone;
+import com.brightforth.funding.clients.Services;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

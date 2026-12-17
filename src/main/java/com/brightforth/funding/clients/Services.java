@@ -1,4 +1,4 @@
-package com.brightforth.funding.client;
+package com.brightforth.funding.clients;
 
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;

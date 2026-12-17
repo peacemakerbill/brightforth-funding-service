@@ -1,4 +1,4 @@
-package com.brightforth.funding.config;
+package com.brightforth.funding.controllers;
 
 import java.security.Principal;
 import java.util.ArrayList;

@@ -1,4 +1,4 @@
-package com.brightforth.funding.campaign;
+package com.brightforth.funding.models;
 
 import java.time.Instant;
 import java.util.ArrayList;

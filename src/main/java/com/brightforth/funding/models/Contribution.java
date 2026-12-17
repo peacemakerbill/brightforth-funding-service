@@ -1,4 +1,4 @@
-package com.brightforth.funding.campaign;
+package com.brightforth.funding.models;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;

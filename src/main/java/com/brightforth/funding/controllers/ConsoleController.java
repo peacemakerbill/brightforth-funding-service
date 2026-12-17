@@ -1,4 +1,4 @@
-package com.brightforth.funding.config;
+package com.brightforth.funding.controllers;
 
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

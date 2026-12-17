@@ -15,6 +15,18 @@
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
+## Project structure
+
+The code follows MVC, under `src/main/java/com/brightforth/funding/`:
+
+| Package | What goes in it |
+|---|---|
+| `controllers` | HTTP endpoints. They read the request, call a service or model and return the response |
+| `models` | Data stored in MongoDB |
+| `clients` | Calls to other services and providers |
+| `config` | Spring configuration |
+| `security` | Authentication, tokens and access checks |
+
 ## <img src="docs/assets/icons/target.svg" width="30" height="30" align="top" alt=""/> At a glance
 
 The heart of Brightforth. It owns campaigns from first draft to final payout, and decides when money may leave escrow. It never touches balances itself: every movement goes through the wallet service.
