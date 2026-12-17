@@ -8,5 +8,5 @@ import org.springframework.web.service.annotation.HttpExchange;
 @HttpExchange("/internal/users")
 public interface AuthClient {
     @GetExchange("/{id}")
-    Map<String, Object> user(@PathVariable("id") String id);
+    Map<String, Object> user(@PathVariable String id);
 }

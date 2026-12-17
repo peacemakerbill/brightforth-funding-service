@@ -14,5 +14,5 @@ public interface WalletClient {
     Map<String, Object> settle(@RequestBody Map<String, Object> body);
 
     @PostExchange(url = "/{action}", contentType = "application/json")
-    void move(@PathVariable("action") String action, @RequestBody Map<String, Object> body);
+    void move(@PathVariable String action, @RequestBody Map<String, Object> body);
 }
