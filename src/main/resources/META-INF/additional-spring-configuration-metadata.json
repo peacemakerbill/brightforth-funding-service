@@ -50,6 +50,24 @@
       "type": "java.lang.Boolean",
       "description": "Whether the browser console is served at /console. Turn off in production. Env: CONSOLE_ENABLED.",
       "defaultValue": true
+    },
+    {
+      "name": "campaigns.require-sponsor",
+      "type": "java.lang.Boolean",
+      "description": "Whether only approved sponsors (or users with the SPONSOR role) may contribute to a campaign. Env: CAMPAIGNS_REQUIRE_SPONSOR.",
+      "defaultValue": true
+    },
+    {
+      "name": "funding.reconcile.after-seconds",
+      "type": "java.lang.Long",
+      "description": "How long a contribution may stay pending before the service asks the wallet what happened to it. Env: RECONCILE_AFTER_SECONDS.",
+      "defaultValue": 300
+    },
+    {
+      "name": "funding.reconcile.every-seconds",
+      "type": "java.lang.Long",
+      "description": "How often the service looks for pending contributions that are due to be checked. Env: RECONCILE_EVERY_SECONDS.",
+      "defaultValue": 60
     }
   ]
 }
