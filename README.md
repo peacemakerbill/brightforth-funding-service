@@ -13,6 +13,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 ## Contents
 
 - [What it does](#what-it-does)
+- [How it works](#how-it-works)
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [API](#api)
@@ -31,6 +32,79 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 - Milestones unlock in order, each after evidence and staff review
 - Debt campaigns release to a creditor account, never to the applicant
 - Full refund while no milestone has been released
+
+<img src="docs/assets/divider.svg" width="100%" alt="">
+
+## How it works
+
+A campaign goes through three stages: it is approved, it raises money, and then it earns that money back to its owner one milestone at a time. The funding service decides what is allowed. The wallet service moves the money.
+
+### Creating and approving a campaign
+
+<img src="docs/assets/seq-create.svg" width="100%" alt="Sequence: create a campaign and get it approved">
+
+A campaign is either a `PROJECT` or a `DEBT`. It is made of milestones, and its target is simply the sum of them. To create one, the person must be a verified identity (`kycStatus VERIFIED`), and when the platform requires sponsors, a `SPONSOR` or an approved sponsor application as well.
+
+### Contributing
+
+<img src="docs/assets/seq-contribute.svg" width="100%" alt="Sequence: a contribution with an idempotency key and a reservation">
+
+Three things make this safe to retry:
+
+1. The `Idempotency-Key` header is part of the contribution id (`userId:key`), so sending the same request twice finds the same contribution and never charges twice.
+2. Room under the target is reserved with one atomic update before any money moves, so two people cannot push a campaign past its target.
+3. A reconciliation job keeps retrying contributions that are still `PENDING`, waiting 30 seconds after the first failure and doubling up to an hour. A wallet answer of `410` abandons the contribution, and `422` makes the service ask the wallet to settle it.
+
+The smallest contribution is 100 cents.
+
+### Evidence and release
+
+<img src="docs/assets/seq-release.svg" width="100%" alt="Sequence: submit evidence and release a milestone">
+
+Money is released by milestone, and only after staff have seen the evidence. Staff cannot review a campaign they created. A `DEBT` campaign pays the creditor (`creditor:<campaign id>`) and a `PROJECT` pays the owner (`user:<owner id>`).
+
+### Refunds
+
+Staff can refund a campaign while no milestone is `RELEASING` or `RELEASED`. Each `DONE` contribution is returned to its supporter through the wallet ledger, and the campaign goes `REFUNDING` and then `REFUNDED`.
+
+### The states
+
+```mermaid
+stateDiagram-v2
+    [*] --> UNDER_REVIEW
+    UNDER_REVIEW --> LIVE : approved
+    UNDER_REVIEW --> REJECTED : rejected
+    LIVE --> FUNDED : raised equals the target
+    FUNDED --> COMPLETED : every milestone released
+    LIVE --> REFUNDING : refund
+    FUNDED --> REFUNDING : refund
+    REFUNDING --> REFUNDED : every contribution returned
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> LOCKED
+    LOCKED --> IN_REVIEW : evidence submitted
+    IN_REVIEW --> RELEASING : staff release
+    RELEASING --> RELEASED : the wallet paid out
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> DONE : the wallet moved the money
+    PENDING --> FAILED : abandoned
+    DONE --> REFUNDED : campaign refunded
+```
+
+Anyone can browse campaigns that are `LIVE`, `FUNDED` or `COMPLETED`, 20 to a page.
+
+### What is stored
+
+| Collection | Holds |
+|---|---|
+| `campaigns` | Type, status, milestones and their states, `raised`, the `reservations` that hold room under the target |
+| `contributions` | Amount, status, attempts, the last error and when to try again (`nextCheckAt`) |
 
 ## Getting started
 
