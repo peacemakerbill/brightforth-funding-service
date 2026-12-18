@@ -4,7 +4,9 @@ import com.brightforth.funding.models.Campaign;
 import com.brightforth.funding.models.Contribution;
 import com.brightforth.funding.models.Campaign.Milestone;
 import com.brightforth.funding.clients.Services;
+import com.brightforth.funding.services.CampaignRules;
 import com.brightforth.funding.services.Contributions;
+import com.brightforth.funding.services.Names;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -12,8 +14,13 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -21,6 +28,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -29,17 +37,22 @@ public class CampaignController {
     public record NewMilestone(@NotBlank String title, @Min(100) long amount) {}
     public record NewCampaign(@Pattern(regexp = "PROJECT|DEBT") @NotBlank String type, @NotBlank @Size(max = 140) String title,
                               @NotBlank @Size(max = 10000) String story, @NotBlank String country, String creditor,
-                              @NotEmpty @Valid List<NewMilestone> milestones) {}
-    public record Contribute(@Min(100) long amount) {}
+                              @NotEmpty @Valid List<NewMilestone> milestones,
+                              List<String> media, String category, Instant deadline) {}
+    public record Contribute(@Min(100) long amount, boolean anonymous) {}
     public record Evidence(@NotBlank @Size(max = 4000) String evidence) {}
     public record Decision(boolean approve) {}
 
     private final MongoTemplate mongo;
     private final Services services;
     private final Contributions contributions;
+    private final Names names;
 
-    public CampaignController(MongoTemplate mongo, Services services, Contributions contributions) {
-        this.mongo = mongo; this.services = services; this.contributions = contributions;
+    private static final Set<String> PUBLIC = Set.of("LIVE", "FUNDED", "COMPLETED");
+    private static final Set<String> STAFF = Set.of("ROLE_ADMIN", "ROLE_COMPLIANCE", "ROLE_FINANCE");
+
+    public CampaignController(MongoTemplate mongo, Services services, Contributions contributions, Names names) {
+        this.mongo = mongo; this.services = services; this.contributions = contributions; this.names = names;
     }
 
     @PostMapping("/api/v1/campaigns")
@@ -51,6 +64,9 @@ public class CampaignController {
         Campaign c = new Campaign();
         c.ownerId = me.getName(); c.type = req.type(); c.title = req.title(); c.story = req.story();
         c.country = req.country(); c.creditor = req.creditor(); c.status = "UNDER_REVIEW";
+        c.media = CampaignRules.pictures(req.media());
+        c.category = CampaignRules.category(req.category());
+        c.deadline = CampaignRules.deadline(req.deadline(), Instant.now());
         for (NewMilestone n : req.milestones()) {
             Milestone m = new Milestone();
             m.title = n.title(); m.amount = n.amount();
@@ -60,12 +76,89 @@ public class CampaignController {
         return mongo.insert(c);
     }
 
+    /**
+     * The public list. Filter by q (words in the title), type, country, category or status=LIVE, and order by
+     * sort=newest, ending or raised.
+     */
     @GetMapping("/api/v1/campaigns")
-    public List<Campaign> browse(@RequestParam(defaultValue = "0") int page) {
-        Query q = Query.query(Criteria.where("status").in("LIVE", "FUNDED", "COMPLETED"))
-                .with(Sort.by(Sort.Direction.DESC, "createdAt")).skip(20L * Math.max(page, 0)).limit(20);
-        q.fields().exclude("reservations", "milestones.evidence", "creditor");
-        return mongo.find(q, Campaign.class);
+    public List<Campaign> browse(@RequestParam(defaultValue = "0") int page, @RequestParam(required = false) String q,
+                                 @RequestParam(required = false) String type, @RequestParam(required = false) String country,
+                                 @RequestParam(required = false) String category, @RequestParam(required = false) String status,
+                                 @RequestParam(defaultValue = "newest") String sort) {
+        List<Criteria> all = new ArrayList<>();
+        all.add("LIVE".equals(status) ? Criteria.where("status").is("LIVE") : Criteria.where("status").in(PUBLIC));
+        if ("PROJECT".equals(type) || "DEBT".equals(type)) all.add(Criteria.where("type").is(type));
+        if (country != null && country.matches("[A-Za-z]{2}")) all.add(Criteria.where("country").is(country.toUpperCase(java.util.Locale.ROOT)));
+        if (category != null && !category.isBlank()) all.add(Criteria.where("category").is(CampaignRules.category(category)));
+        if (q != null && !q.isBlank()) all.add(Criteria.where("title").regex(CampaignRules.literal(q.length() > 60 ? q.substring(0, 60) : q), "i"));
+        if ("ending".equals(sort)) all.add(Criteria.where("deadline").gt(Instant.now()));
+        Query query = Query.query(new Criteria().andOperator(all))
+                .with(CampaignRules.order(sort)).skip(20L * Math.max(page, 0)).limit(20);
+        query.fields().exclude("reservations", "milestones.evidence", "creditor");
+        List<Campaign> found = mongo.find(query, Campaign.class);
+        found.forEach(this::describe);
+        return found;
+    }
+
+    /** One campaign, with who started it, its sponsors and how long is left. Drafts and rejected campaigns are for the owner and staff only. */
+    @GetMapping("/api/v1/campaigns/{id}")
+    public Map<String, Object> detail(Authentication me, @PathVariable String id) {
+        Campaign c = load(id);
+        boolean owner = c.ownerId.equals(me.getName());
+        boolean privileged = owner || me.getAuthorities().stream().anyMatch(a -> STAFF.contains(a.getAuthority()));
+        if (!PUBLIC.contains(c.status) && !privileged) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found");
+        if (!privileged) {
+            c.reservations = new ArrayList<>();
+            c.creditor = null;
+            c.milestones.forEach(m -> m.evidence = null);
+        }
+        describe(c);
+        Criteria done = Criteria.where("campaignId").is(id).and("status").is("DONE");
+        List<Map<String, Object>> sponsors = new ArrayList<>();
+        for (Contribution k : mongo.find(Query.query(done).with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(20), Contribution.class)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("name", k.anonymous ? "Anonymous" : names.name(k.sponsorId));
+            row.put("amount", k.amount);
+            row.put("createdAt", k.createdAt);
+            row.put("mine", me.getName().equals(k.sponsorId));
+            sponsors.add(row);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("campaign", c);
+        out.put("owner", owner);
+        out.put("ended", CampaignRules.ended(c.deadline, Instant.now()));
+        out.put("sponsors", sponsors);
+        out.put("contributions", mongo.count(Query.query(done), Contribution.class));
+        return out;
+    }
+
+    /** What the signed-in person has put into campaigns, newest first, with where each campaign stands now. */
+    @GetMapping("/api/v1/campaigns/backed")
+    public List<Map<String, Object>> backed(Principal me) {
+        List<Contribution> mine = mongo.find(Query.query(Criteria.where("sponsorId").is(me.getName()))
+                .with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(100), Contribution.class);
+        List<String> ids = mine.stream().map(k -> k.campaignId).distinct().toList();
+        Map<String, Campaign> campaigns = new HashMap<>();
+        if (!ids.isEmpty()) {
+            Query q = Query.query(Criteria.where("_id").in(ids));
+            q.fields().exclude("reservations", "milestones.evidence", "creditor");
+            for (Campaign c : mongo.find(q, Campaign.class)) {
+                describe(c);
+                campaigns.put(c.id, c);
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Contribution k : mine) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", k.id);
+            row.put("amount", k.amount);
+            row.put("status", k.status);
+            row.put("anonymous", k.anonymous);
+            row.put("createdAt", k.createdAt);
+            row.put("campaign", campaigns.get(k.campaignId));
+            out.add(row);
+        }
+        return out;
     }
 
     @GetMapping("/api/v1/campaigns/mine")
@@ -77,8 +170,13 @@ public class CampaignController {
     public Contribution contribute(Principal me, @PathVariable String id, @RequestHeader("Idempotency-Key") String key,
                                    @Valid @RequestBody Contribute req) {
         String cid = me.getName() + ":" + key;
+        // A new contribution to a campaign past its deadline is refused. A retry of one already started carries on, because its money may have moved.
+        if (CampaignRules.ended(load(id).deadline, Instant.now()) && !mongo.exists(Query.query(Criteria.where("_id").is(cid)), Contribution.class)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This campaign has ended");
+        }
         Contribution k = new Contribution();
         k.id = cid; k.campaignId = id; k.sponsorId = me.getName(); k.amount = req.amount(); k.status = "PENDING";
+        k.anonymous = req.anonymous();
         try {
             mongo.insert(k);
         } catch (DuplicateKeyException e) {
@@ -188,6 +286,12 @@ public class CampaignController {
         }
         mongo.updateFirst(Query.query(Criteria.where("_id").is(id)), Update.update("status", "REFUNDED"), Campaign.class);
         return load(id);
+    }
+
+    /** Fills in what is worked out when a campaign is shown and not stored. */
+    private void describe(Campaign c) {
+        c.ownerName = names.name(c.ownerId);
+        c.daysLeft = CampaignRules.daysLeft(c.deadline, Instant.now());
     }
 
     private Campaign load(String id) {

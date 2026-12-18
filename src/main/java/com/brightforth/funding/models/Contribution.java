@@ -12,6 +12,8 @@ public class Contribution {
     @Indexed public String campaignId;
     public String sponsorId;
     public long amount;
+    /** The sponsor asked not to be named on the campaign page. */
+    public boolean anonymous;
     /** PENDING, DONE, FAILED, REFUNDED */
     @Indexed public String status;
     public Instant createdAt = Instant.now();
