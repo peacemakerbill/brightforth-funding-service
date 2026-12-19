@@ -67,11 +67,19 @@ Money is released by milestone, and only after staff have seen the evidence. Sta
 
 Staff can refund a campaign while no milestone is `RELEASING` or `RELEASED`. Each `DONE` contribution is returned to its supporter through the wallet ledger, and the campaign goes `REFUNDING` and then `REFUNDED`.
 
+### Drafts and documents
+
+A campaign can be saved as a `DRAFT` while it is being written. A draft is private to its owner, staff cannot see it, it never appears in the browse list, and it is not checked until it is submitted. Up to ten drafts per person. Submitting checks the whole campaign, asks the auth service whether the owner's identity is verified, and moves it to `UNDER_REVIEW`.
+
+Owners can attach documents that help staff and supporters trust the campaign: a business registration, a certificate, a quote, a lease, a letter from a creditor. Files are kept in GridFS, only the owner and staff can open them, and every link expires after five minutes. Staff verify a document or refuse it with a reason. Supporters never get the file. They see only that a document of that kind was verified, and only when the owner chose to show it.
+
 ### The states
 
 ```mermaid
 stateDiagram-v2
-    [*] --> UNDER_REVIEW
+    [*] --> DRAFT
+    DRAFT --> UNDER_REVIEW : submitted
+    [*] --> UNDER_REVIEW : created directly
     UNDER_REVIEW --> LIVE : approved
     UNDER_REVIEW --> REJECTED : rejected
     LIVE --> FUNDED : raised equals the target
@@ -190,7 +198,17 @@ The endpoints you will use most:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/v1/campaigns` | Create a campaign |
+| `POST` | `/api/v1/campaigns` | Create a campaign and send it for review at once |
+| `POST` | `/api/v1/campaigns/drafts` | Save a campaign as a draft. Needs only a sign-in and is private to its owner |
+| `PUT` | `/api/v1/campaigns/{id}/draft` | Save changes to a draft |
+| `POST` | `/api/v1/campaigns/{id}/submit` | Check a draft in full and send it for review. Needs a verified identity |
+| `DELETE` | `/api/v1/campaigns/{id}` | Delete a draft and its documents |
+| `POST` | `/api/v1/campaigns/{id}/documents?title=&kind=&shared=` | Attach a PDF, JPG or PNG (up to 8 MB, ten per campaign) as the raw request body |
+| `GET` | `/api/v1/campaigns/{id}/documents` | List the documents and where each stands (owner and staff) |
+| `GET` | `/api/v1/campaigns/{id}/documents/{docId}/link` | A link that opens the file for five minutes (owner and staff) |
+| `PUT` | `/api/v1/campaigns/{id}/documents/{docId}/shared` | Choose whether supporters see that a verified document exists |
+| `DELETE` | `/api/v1/campaigns/{id}/documents/{docId}` | Remove a document. A verified one stays once the campaign is submitted |
+| `POST` | `/api/v1/admin/campaigns/{id}/documents/{docId}/review` | Verify a document, or refuse it with a reason (compliance and admin) |
 | `GET` | `/api/v1/campaigns` | Browse live campaigns |
 | `POST` | `/api/v1/campaigns/{id}/contributions` | Contribute. Requires `Idempotency-Key` |
 | `POST` | `/api/v1/campaigns/{id}/milestones/{index}/evidence` | Submit evidence for a milestone |
@@ -218,7 +236,7 @@ src/main/java/com/brightforth/funding/
 
 A package appears only when the service has something to put in it.
 
-- A campaign moves through `UNDER_REVIEW`, `LIVE`, `FUNDED` and `COMPLETED`, or ends as `REJECTED` or `REFUNDED`.
+- A campaign starts as a private `DRAFT` or goes straight to `UNDER_REVIEW`, then moves through `LIVE`, `FUNDED` and `COMPLETED`, or ends as `REJECTED` or `REFUNDED`.
 - Staff cannot approve or release their own campaigns.
 
 ## Testing

@@ -4,6 +4,8 @@ import com.brightforth.funding.models.Campaign;
 import com.brightforth.funding.models.Contribution;
 import com.brightforth.funding.models.Campaign.Milestone;
 import com.brightforth.funding.clients.Services;
+import com.brightforth.funding.models.CampaignDocument;
+import com.brightforth.funding.services.CampaignDocuments;
 import com.brightforth.funding.services.CampaignRules;
 import com.brightforth.funding.services.Contributions;
 import com.brightforth.funding.services.Names;
@@ -16,6 +18,7 @@ import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,12 +50,13 @@ public class CampaignController {
     private final Services services;
     private final Contributions contributions;
     private final Names names;
+    private final CampaignDocuments documents;
 
     private static final Set<String> PUBLIC = Set.of("LIVE", "FUNDED", "COMPLETED");
     private static final Set<String> STAFF = Set.of("ROLE_ADMIN", "ROLE_COMPLIANCE", "ROLE_FINANCE");
 
-    public CampaignController(MongoTemplate mongo, Services services, Contributions contributions, Names names) {
-        this.mongo = mongo; this.services = services; this.contributions = contributions; this.names = names;
+    public CampaignController(MongoTemplate mongo, Services services, Contributions contributions, Names names, CampaignDocuments documents) {
+        this.mongo = mongo; this.services = services; this.contributions = contributions; this.names = names; this.documents = documents;
     }
 
     @PostMapping("/api/v1/campaigns")
@@ -97,15 +101,17 @@ public class CampaignController {
         query.fields().exclude("reservations", "milestones.evidence", "creditor");
         List<Campaign> found = mongo.find(query, Campaign.class);
         found.forEach(this::describe);
+        badges(found);
         return found;
     }
 
-    /** One campaign, with who started it, its sponsors and how long is left. Drafts and rejected campaigns are for the owner and staff only. */
+    /** One campaign, with who started it, its sponsors and how long is left. A draft is for its owner alone. A rejected or other campaign that is not public is for the owner and staff. */
     @GetMapping("/api/v1/campaigns/{id}")
     public Map<String, Object> detail(Authentication me, @PathVariable String id) {
         Campaign c = load(id);
         boolean owner = c.ownerId.equals(me.getName());
         boolean privileged = owner || me.getAuthorities().stream().anyMatch(a -> STAFF.contains(a.getAuthority()));
+        if ("DRAFT".equals(c.status) && !owner) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found");
         if (!PUBLIC.contains(c.status) && !privileged) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Campaign not found");
         if (!privileged) {
             c.reservations = new ArrayList<>();
@@ -113,6 +119,8 @@ public class CampaignController {
             c.milestones.forEach(m -> m.evidence = null);
         }
         describe(c);
+        List<CampaignDocument> files = documents.forCampaign(id);
+        c.verifiedDocuments = files.stream().filter(d -> "VERIFIED".equals(d.status) && d.shared).count();
         Criteria done = Criteria.where("campaignId").is(id).and("status").is("DONE");
         List<Map<String, Object>> sponsors = new ArrayList<>();
         for (Contribution k : mongo.find(Query.query(done).with(Sort.by(Sort.Direction.DESC, "createdAt")).limit(20), Contribution.class)) {
@@ -129,6 +137,9 @@ public class CampaignController {
         out.put("ended", CampaignRules.ended(c.deadline, Instant.now()));
         out.put("sponsors", sponsors);
         out.put("contributions", mongo.count(Query.query(done), Contribution.class));
+        // The owner and staff see every document and where it stands. Everyone else sees only the verified ones the owner chose to show, never the file.
+        out.put("documents", privileged ? files.stream().map(CampaignDocuments::view).toList()
+                : files.stream().filter(d -> "VERIFIED".equals(d.status) && d.shared).map(CampaignDocuments::publicView).toList());
         return out;
     }
 
@@ -161,9 +172,13 @@ public class CampaignController {
         return out;
     }
 
+    /** Everything the signed-in person has started, drafts included, the one touched most recently first. */
     @GetMapping("/api/v1/campaigns/mine")
     public List<Campaign> mine(Principal me) {
-        return mongo.find(Query.query(Criteria.where("ownerId").is(me.getName())), Campaign.class);
+        List<Campaign> found = new ArrayList<>(mongo.find(Query.query(Criteria.where("ownerId").is(me.getName())), Campaign.class));
+        found.sort(Comparator.comparing((Campaign c) -> c.updatedAt != null ? c.updatedAt : c.createdAt).reversed());
+        badges(found);
+        return found;
     }
 
     @PostMapping("/api/v1/campaigns/{id}/contributions")
@@ -237,6 +252,11 @@ public class CampaignController {
 
     @GetMapping("/api/v1/admin/campaigns")
     public List<Campaign> queue(@RequestParam(defaultValue = "UNDER_REVIEW") String status) {
+        if ("DRAFT".equals(status)) return List.of();
+        // DOCUMENTS lists campaigns, in any state but draft, that have a document waiting for review.
+        if ("DOCUMENTS".equals(status)) {
+            return mongo.find(Query.query(Criteria.where("_id").in(documents.waitingCampaignIds()).and("status").ne("DRAFT")).limit(200), Campaign.class);
+        }
         return mongo.find(Query.query(Criteria.where("status").is(status)).limit(200), Campaign.class);
     }
 
@@ -292,6 +312,12 @@ public class CampaignController {
     private void describe(Campaign c) {
         c.ownerName = names.name(c.ownerId);
         c.daysLeft = CampaignRules.daysLeft(c.deadline, Instant.now());
+    }
+
+    /** Sets how many verified, shown documents each campaign has, for the badge on its card. */
+    private void badges(List<Campaign> list) {
+        Map<String, Long> counts = documents.verifiedCounts(list.stream().map(c -> c.id).toList());
+        list.forEach(c -> c.verifiedDocuments = counts.getOrDefault(c.id, 0L));
     }
 
     private Campaign load(String id) {

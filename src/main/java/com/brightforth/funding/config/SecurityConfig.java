@@ -59,9 +59,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/console", "/console/", "/console/*").permitAll()
                 .requestMatchers("/health", "/error").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/campaign-files/*").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/admin/campaigns").hasAnyRole("COMPLIANCE", "FINANCE", "ADMIN")
-                .requestMatchers("/api/v1/admin/campaigns/*/decision").hasAnyRole("COMPLIANCE", "ADMIN")
+                .requestMatchers("/api/v1/admin/campaigns/*/decision", "/api/v1/admin/campaigns/*/documents/*/review").hasAnyRole("COMPLIANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/campaigns/*/milestones/*/release", "/api/v1/admin/campaigns/*/refund").hasAnyRole("FINANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/contributions/**").hasAnyRole("FINANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
@@ -95,7 +96,7 @@ public class SecurityConfig {
                 try {
                     Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(header.substring(7)).getPayload();
                     if (Boolean.TRUE.equals(c.get("unactivated", Boolean.class)) && "POST".equals(req.getMethod())
-                            && req.getRequestURI().matches("/api/v1/campaigns")) {
+                            && req.getRequestURI().matches("/api/v1/campaigns(/[^/]+/submit)?")) {
                         res.setStatus(403);
                         res.setContentType("application/json");
                         res.getWriter().write("{\"message\":\"Activate your account first. Open the link we emailed you, or ask for a new one from your Profile\"}");
