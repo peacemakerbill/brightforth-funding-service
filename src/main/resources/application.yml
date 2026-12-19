@@ -35,7 +35,7 @@ funding:
     every-seconds: ${RECONCILE_EVERY_SECONDS:60}
 
 campaigns:
-  require-sponsor: ${CAMPAIGNS_REQUIRE_SPONSOR:true}
+  require-sponsor: ${CAMPAIGNS_REQUIRE_SPONSOR:false}
 
 console:
   enabled: ${CONSOLE_ENABLED:true}

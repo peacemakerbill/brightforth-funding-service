@@ -23,7 +23,7 @@ public class Services {
     }
 
     /**
-     * Who may start a campaign: someone with a verified identity and, unless CAMPAIGNS_REQUIRE_SPONSOR is switched off,
+     * Who may start a campaign: someone with a verified identity and, only when CAMPAIGNS_REQUIRE_SPONSOR is switched on,
      * an approved sponsor. Asked of the auth service each time, so an approval or a removal counts straight away.
      */
     public void requireCreator(String userId) {

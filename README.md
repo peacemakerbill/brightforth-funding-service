@@ -175,7 +175,7 @@ Settings are read from environment variables, or from `.env` in the project root
 | `INTERNAL_API_KEY` | yes |  | Key for service-to-service calls. At least 32 characters. Same value in all six services |
 | `SERVER_PORT` | no | `9104` | HTTP port |
 | `ALLOWED_ORIGINS` | production | `http://localhost:*,http://127.0.0.1:*` | Origins allowed by CORS, comma separated |
-| `CAMPAIGNS_REQUIRE_SPONSOR` | no | `true` | Only approved sponsors may start a campaign. Set it to `false` and any verified person can. The approval is checked with the auth service on every attempt |
+| `CAMPAIGNS_REQUIRE_SPONSOR` | no | `false` | Any verified person can start a campaign. Set it to `true` and only approved sponsors can. The approval is checked with the auth service on every attempt |
 | `RECONCILE_AFTER_SECONDS` | no | `300` | How long a contribution may stay `PENDING` before funding asks the wallet whether it happened |
 | `RECONCILE_EVERY_SECONDS` | no | `60` | How often the reconciliation job runs |
 | `CONSOLE_ENABLED` | no | `true` | Serves the test console at `/console`. **Set to `false` in production** |
@@ -237,7 +237,7 @@ BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test?replica
 
 The tests use a database of their own, named after the one you give with `_funding` added. CI starts a MongoDB replica set and sets the variable, so these tests run on every push.
 
-They cover who may start a campaign (verified, approved sponsors only), and that each person sees only their own campaigns.
+They cover who may start a campaign (a verified identity, and an approved sponsor when `CAMPAIGNS_REQUIRE_SPONSOR` is on), and that each person sees only their own campaigns.
 
 ## Deployment
 
