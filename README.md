@@ -17,6 +17,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [API](#api)
+- [The console and Postman](#the-console-and-postman)
 - [Project layout](#project-layout)
 - [Testing](#testing)
 - [Deployment](#deployment)
@@ -215,7 +216,31 @@ The endpoints you will use most:
 | `POST` | `/api/v1/admin/campaigns/{id}/decision` | Approve or reject (staff) |
 | `POST` | `/api/v1/admin/campaigns/{id}/milestones/{index}/release` | Release a milestone (staff) |
 
-Every route is listed in [docs/api.md](docs/api.md). A Postman collection is in [`postman/`](postman/).
+All 26 routes are in [docs/api.md](docs/api.md), with who may call each one and the fields of its request body. Each can also be tried from the **All endpoints** tab of the [console](#the-console-and-postman), and a Postman collection with a request for every route is in [`postman/`](postman/).
+
+## The console and Postman
+
+There are two ways to try this service without the app.
+
+### The console
+
+The console is a small web page that talks to the service the way the app does. `./dev.sh start` serves it on its own at **http://localhost:9204**, and the service serves the same files at **http://localhost:9104/console** unless `CONSOLE_ENABLED=false`. It is for development only. Do not publish it.
+
+**Signing in and signing up.** The first page offers an email or username with a password, a passkey, and a social account. Google, GitHub, Facebook and Apple are always listed, once under sign in and once under create an account, so the same four buttons are there on every console. A provider can be clicked when its client ID and secret are in the auth service `.env` and the administrator has switched it on. Until then its button is greyed out and says why. Signing in with a provider for the first time creates the account, so it is also the way to sign up. If the auth service on port 9101 is not running, the page says so.
+
+**Tabs.** Browse, Start a campaign, My campaigns and Backed by me. People with the right roles also see the review queues (Under review, Live, Funded and milestones, Refunding).
+
+**All endpoints.** The last tab, under the Developer heading, lists every route of this service (26 in all), grouped by area and searchable. Each route shows who may call it, then a form with its path values, query parameters, a sample JSON body or a file picker, and a Send button. The answer appears under the form and in the traffic panel on the right. Deleting and money-moving routes ask first. Routes that need the internal API key have a field for it. Nothing is saved in the page; the list is generated from the controllers when the console is built.
+
+### Postman
+
+[`postman/Brightforth-Funding.postman_collection.json`](postman/Brightforth-Funding.postman_collection.json) holds a request for every route of the service, in folders that follow the paths. Import it, then:
+
+1. Open the collection variables. Set `email` and `password` to an account that exists. `baseUrl` is `http://localhost:9104` and `authUrl` is `http://localhost:9101`.
+2. Run **Login (run this first)**. Its test script stores `token` and `userId` for the other requests.
+3. Call anything. A request's description says who may call it. Admin requests need an account with that role.
+
+Path values such as `{{postId}}` are collection variables too: fill them in from earlier answers. Keep `internalApiKey` in your own copy of the collection and never commit it.
 
 ## Project layout
 

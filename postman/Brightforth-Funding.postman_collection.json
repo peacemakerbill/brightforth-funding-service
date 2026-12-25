@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Brightforth Funding",
-    "description": "brightforth-funding-service. Set email and password in the collection variables, run Login, then call anything. Admin requests need an admin login. Keep internalApiKey in your local copy only.",
+    "description": "brightforth-funding-service on port 9104. Campaigns, documents, milestones, contributions and the admin review of brightforth-funding-service. Set email and password in the collection variables, run Login first, then call anything. Admin requests need an account with the role shown in each request's description. The internal API key belongs in your local copy only. Requests added from the code say who may call them and, where the answer is a typed object, carry an example of its shape.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -73,6 +73,18 @@
     },
     {
       "key": "mpesaCallbackSecret",
+      "value": ""
+    },
+    {
+      "key": "index",
+      "value": ""
+    },
+    {
+      "key": "docId",
+      "value": ""
+    },
+    {
+      "key": "id",
       "value": ""
     }
   ],
@@ -298,6 +310,332 @@
           }
         }
       }
+    },
+    {
+      "name": "Admin campaigns",
+      "item": [
+        {
+          "name": "Release",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/milestones/{{index}}/release",
+            "description": "Needs the role: FINANCE or ADMIN."
+          }
+        },
+        {
+          "name": "Review",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/campaigns/{{campaignId}}/documents/{{docId}}/review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verify\": false,\n  \"note\": \"Hello from Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: COMPLIANCE or ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Campaigns",
+      "item": [
+        {
+          "name": "Backed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/backed",
+            "description": "What the signed-in person has put into campaigns, newest first, with where each campaign stands now."
+          }
+        },
+        {
+          "name": "Detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+            "description": "One campaign, with who started it, its sponsors and how long is left."
+          }
+        },
+        {
+          "name": "Evidence",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/milestones/{{index}}/evidence",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evidence\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/documents",
+            "description": "The owner sees every document and where it stands."
+          }
+        },
+        {
+          "name": "Upload",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/documents?title=Example",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaigns",
+                "{{campaignId}}",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "title",
+                  "value": "Example",
+                  "disabled": false
+                },
+                {
+                  "key": "kind",
+                  "value": "OTHER",
+                  "disabled": true
+                },
+                {
+                  "key": "shared",
+                  "value": "false",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Remove",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/documents/{{docId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Link",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/documents/{{docId}}/link",
+            "description": "A link that opens the file for five minutes."
+          }
+        },
+        {
+          "name": "Share",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/documents/{{docId}}/shared",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shared\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/drafts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"string\",\n  \"title\": \"Example\",\n  \"story\": \"Hello from Postman\",\n  \"country\": \"KE\",\n  \"creditor\": \"string\",\n  \"milestones\": [\n    {\n      \"title\": \"Example\",\n      \"amount\": 1000\n    }\n  ],\n  \"media\": [\n    \"string\"\n  ],\n  \"category\": \"string\",\n  \"days\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Save",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"string\",\n  \"title\": \"Example\",\n  \"story\": \"Hello from Postman\",\n  \"country\": \"KE\",\n  \"creditor\": \"string\",\n  \"milestones\": [\n    {\n      \"title\": \"Example\",\n      \"amount\": 1000\n    }\n  ],\n  \"media\": [\n    \"string\"\n  ],\n  \"category\": \"string\",\n  \"days\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Submit",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/submit",
+            "description": "Checks the draft in full, then sends it for review."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Privacy",
+      "item": [
+        {
+          "name": "Export",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/privacy/export",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Campaign files",
+      "item": [
+        {
+          "name": "Open",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/campaign-files/{{docId}}?exp=1&sig=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "campaign-files",
+                "{{docId}}"
+              ],
+              "query": [
+                {
+                  "key": "exp",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "sig",
+                  "value": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin contributions",
+      "item": [
+        {
+          "name": "Resolve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/contributions/resolve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Asks the wallet now, without waiting for the job. Needs the role: FINANCE or ADMIN."
+          }
+        },
+        {
+          "name": "Stuck",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/contributions/stuck",
+            "description": "Needs the role: FINANCE or ADMIN."
+          }
+        }
+      ]
     }
   ]
 }
