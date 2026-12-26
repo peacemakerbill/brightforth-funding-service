@@ -40,7 +40,10 @@ public class CampaignDocuments {
     private final MongoTemplate mongo;
     private final byte[] key = new byte[32];
 
-    public CampaignDocuments(MongoTemplate mongo) {
+    private final UploadLimit uploadLimit;
+
+    public CampaignDocuments(MongoTemplate mongo, UploadLimit uploadLimit) {
+        this.uploadLimit = uploadLimit;
         this.mongo = mongo;
         new SecureRandom().nextBytes(key);
     }
@@ -52,7 +55,8 @@ public class CampaignDocuments {
     public CampaignDocument add(String campaignId, String ownerId, String title, String kind, boolean shared, byte[] data) {
         String type = DocumentRules.sniff(data);
         if (type == null) throw bad("Upload a PDF, JPG or PNG file. A Word or Excel file can be saved as a PDF first");
-        if (data.length > DocumentRules.MOST_BYTES) throw bad("The file must be 8 MB or smaller");
+        long most = uploadLimit.bytes(DocumentRules.MOST_BYTES);
+        if (data.length > most) throw bad("The file must be " + UploadLimit.say(most) + " or smaller");
         if (mongo.count(Query.query(Criteria.where("campaignId").is(campaignId)), CampaignDocument.class) >= DocumentRules.MOST_PER_CAMPAIGN) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A campaign can have up to " + DocumentRules.MOST_PER_CAMPAIGN + " documents. Remove one first");
