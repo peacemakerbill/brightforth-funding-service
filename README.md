@@ -1,8 +1,8 @@
 <img src="docs/assets/banner.svg" width="100%" alt="Brightforth Funding Service">
 
-# Brightforth Funding Service
+# <img src="docs/assets/icons/target.svg" width="28" height="28" alt="">&nbsp;Brightforth Funding Service
 
-[![CI](https://github.com/peacemakerbill/brightforth-funding-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-funding-service/actions/workflows/ci.yml)
+[![CI](https://github.com/peacemakerbill/brightforth-funding-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-funding-service/actions/workflows/ci.yml) ![Java 21](https://img.shields.io/badge/Java-21-FF5A36?labelColor=101014) ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-1F7A4D?labelColor=101014) ![MongoDB database](https://img.shields.io/badge/MongoDB-database-1F7A4D?labelColor=101014) ![Port 9104](https://img.shields.io/badge/Port-9104-4B4B57?labelColor=101014)
 
 This service runs the lifecycle of a campaign, for a project or for clearing a debt. It decides what state a campaign is in and when money may move, then asks the wallet service to move it. It never changes a balance itself.
 
@@ -10,7 +10,7 @@ It needs the auth service (to check that the owner is verified) and the wallet s
 
 Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 
-## Contents
+## <img src="docs/assets/icons/bolt.svg" width="22" height="22" alt="">&nbsp;Contents
 
 - [What it does](#what-it-does)
 - [How it works](#how-it-works)
@@ -23,7 +23,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 - [Deployment](#deployment)
 - [Troubleshooting](#troubleshooting)
 
-## What it does
+## <img src="docs/assets/icons/target.svg" width="22" height="22" alt="">&nbsp;What it does
 
 <img src="docs/assets/flow.svg" width="100%" alt="How the Funding Service works">
 
@@ -36,7 +36,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9104`.
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
-## How it works
+## <img src="docs/assets/icons/map.svg" width="22" height="22" alt="">&nbsp;How it works
 
 A campaign goes through three stages: it is approved, it raises money, and then it earns that money back to its owner one milestone at a time. The funding service decides what is allowed. The wallet service moves the money.
 
@@ -115,7 +115,7 @@ Anyone can browse campaigns that are `LIVE`, `FUNDED` or `COMPLETED`, 20 to a pa
 | `campaigns` | Type, status, milestones and their states, `raised`, the `reservations` that hold room under the target |
 | `contributions` | Amount, status, attempts, the last error and when to try again (`nextCheckAt`) |
 
-## Getting started
+## <img src="docs/assets/icons/rocket.svg" width="22" height="22" alt="">&nbsp;Getting started
 
 To run the whole platform at once, start with the [root repository](https://github.com/peacemakerbill/brightforth). The steps below run this service by itself.
 
@@ -173,7 +173,7 @@ curl http://localhost:9104/health
 
 Then open **http://localhost:9104/console** to try the API from the browser. The same page is also served on its own at **http://localhost:9204** by `./dev.sh start` (Python's `http.server` on the console folder).
 
-## Configuration
+## <img src="docs/assets/icons/sliders.svg" width="22" height="22" alt="">&nbsp;Configuration
 
 Settings are read from environment variables, or from `.env` in the project root. `.env` is git-ignored.
 
@@ -191,7 +191,7 @@ Settings are read from environment variables, or from `.env` in the project root
 | `AUTH_SERVICE_URL` | yes | `http://localhost:9101` | Base URL of the auth service |
 | `WALLET_SERVICE_URL` | yes | `http://localhost:9105` | Base URL of the wallet service |
 
-## API
+## <img src="docs/assets/icons/route.svg" width="22" height="22" alt="">&nbsp;API
 
 All `/api/v1` endpoints expect `Authorization: Bearer <access token>` unless they are part of signing in. `/internal` endpoints are for other Brightforth services and must not be exposed to the internet.
 
@@ -218,7 +218,7 @@ The endpoints you will use most:
 
 All 26 routes are in [docs/api.md](docs/api.md), with who may call each one and the fields of its request body. Each can also be tried from the **All endpoints** tab of the [console](#the-console-and-postman), and a Postman collection with a request for every route is in [`postman/`](postman/).
 
-## The console and Postman
+## <img src="docs/assets/icons/monitor.svg" width="22" height="22" alt="">&nbsp;The console and Postman
 
 There are two ways to try this service without the app.
 
@@ -244,7 +244,7 @@ The console is a small web page that talks to the service the way the app does. 
 
 Path values such as `{{postId}}` are collection variables too: fill them in from earlier answers. Keep `internalApiKey` in your own copy of the collection and never commit it.
 
-## Project layout
+## <img src="docs/assets/icons/folder.svg" width="22" height="22" alt="">&nbsp;Project layout
 
 ```text
 src/main/java/com/brightforth/funding/
@@ -266,7 +266,7 @@ A package appears only when the service has something to put in it.
 - A campaign starts as a private `DRAFT` or goes straight to `UNDER_REVIEW`, then moves through `LIVE`, `FUNDED` and `COMPLETED`, or ends as `REJECTED` or `REFUNDED`.
 - Staff cannot approve or release their own campaigns.
 
-## Testing
+## <img src="docs/assets/icons/flask.svg" width="22" height="22" alt="">&nbsp;Testing
 
 ```bash
 ./mvnw verify
@@ -284,7 +284,7 @@ The tests use a database of their own, named after the one you give with `_fundi
 
 They cover who may start a campaign (a verified identity, and an approved sponsor when `CAMPAIGNS_REQUIRE_SPONSOR` is on), and that each person sees only their own campaigns.
 
-## Deployment
+## <img src="docs/assets/icons/cloud.svg" width="22" height="22" alt="">&nbsp;Deployment
 
 ### Docker
 
@@ -316,7 +316,7 @@ Starting configurations are included. They have not all been exercised against t
 - [ ] `/internal/**` blocked at the proxy
 - [ ] MongoDB has authentication enabled and is backed up
 
-## Troubleshooting
+## <img src="docs/assets/icons/bug.svg" width="22" height="22" alt="">&nbsp;Troubleshooting
 
 | Problem | What to check |
 |---|---|
@@ -325,7 +325,7 @@ Starting configurations are included. They have not all been exercised against t
 | CORS error in the browser | Add the frontend origin to `ALLOWED_ORIGINS` and restart |
 | Port 9104 already in use | Find the process with `lsof -i :9104`, or set `SERVER_PORT` |
 
-## Other repositories
+## <img src="docs/assets/icons/link.svg" width="22" height="22" alt="">&nbsp;Other repositories
 
 | Repository | Contents |
 |---|---|
